@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meetly</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.20.2/dist/livekit-client.umd.min.js"></script>
+<style>
+:root{--bg:#0d0e1a;--sf:#1e1f3a;--sf2:#2c2e55;--tx:#f1f2ff;--mt:#a3a6c4;--ac:#7c9cff;--rd:#ff4d6a;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;height:100dvh}
+body{font:16px system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;outline:0}button{cursor:pointer;touch-action:manipulation}
+.hide{display:none!important}
+#pre{height:100%;display:grid;place-items:center;padding:20px}
+.card{width:min(380px,100%);display:grid;gap:12px;background:var(--sf);border-radius:22px;padding:24px}
+.card h1{font-size:24px}.card p{color:var(--mt);font-size:14px}
+input{width:100%;background:#0006;border-radius:12px;padding:14px;border:1px solid var(--sf2)}
+input:focus{border-color:var(--ac)}
+.pill{background:linear-gradient(135deg,#7c9cff,#c084fc);border-radius:14px;padding:14px;font-weight:600}
+.pill.sec{background:var(--sf2)}.pill:disabled{opacity:.5}
+#err{color:#ff8a9c;font-size:14px;min-height:18px}
+#room{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#top{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:14px;color:var(--mt)}
+#top button{background:var(--sf);border-radius:10px;padding:6px 10px}
+#rec{color:var(--rd)}
+#grid{flex:1;min-height:0;display:grid;gap:8px;padding:4px 8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));grid-auto-rows:minmax(150px,1fr);overflow:auto}
+#grid.pres{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));grid-template-rows:minmax(0,1fr);grid-auto-rows:96px}
+#grid.pres .main{grid-column:1/-1;grid-row:1}
+.tile{position:relative;background:var(--sf);border-radius:16px;overflow:hidden;min-height:0;display:grid;place-items:center}
+.tile.sp{box-shadow:0 0 0 3px var(--ac)}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.tile video.scr{object-fit:contain}.tile video.mir{transform:scaleX(-1)}
+.av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:var(--sf2)}
+.nm{position:absolute;left:8px;bottom:8px;max-width:85%;background:#000a;border-radius:8px;padding:3px 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{display:flex;justify-content:center;gap:10px;padding:8px 10px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
+#bar button{width:50px;height:50px;border-radius:50%;background:var(--sf2);font-size:20px}
+#bar button.off{background:var(--rd)}#bar button.on{background:var(--ac)}
+#side{position:fixed;inset:auto 0 0 0;height:min(70dvh,520px);background:var(--sf);border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:12px;z-index:5}
+@media(min-width:861px){#side{inset:60px 12px 80px auto;width:340px;height:auto;border-radius:20px}}
+.tabs{display:flex;gap:8px;margin-bottom:8px}.tabs button{flex:1;background:var(--sf2);border-radius:10px;padding:8px}.tabs .a{background:var(--ac)}
+#msgs,#plist{flex:1;overflow:auto;display:grid;gap:6px;align-content:start;font-size:14px}
+#msgs b{color:var(--ac)}
+.row{display:flex;gap:6px;align-items:center;background:var(--sf2);border-radius:10px;padding:8px}
+.row span{flex:1}.row button{background:#0005;border-radius:8px;padding:4px 8px;font-size:12px}
+#cin{display:flex;gap:6px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#12132a;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:.3s}
+#toast.s{opacity:1}
+</style></head><body>
+
+<div id="pre"><div class="card">
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones.</p>
+  <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
+  <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
+  <button class="pill" id="go">Crear reunión</button>
+  <button class="pill sec" id="sw">Tengo un código</button>
+  <div id="err" role="alert"></div>
+</div></div>
+
+<div id="room" class="hide">
+  <div id="top"><button id="cc" aria-label="Copiar enlace"></button><span id="el">00:00</span><span id="rec" class="hide">● REC</span></div>
+  <div id="grid"></div>
+  <div id="bar">
+    <button id="bm" aria-label="Micrófono">🎤</button><button id="bc" aria-label="Cámara">📷</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button>
+    <button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bh" aria-label="Levantar la mano">✋</button>
+    <button id="br" class="hide" aria-label="Grabar audio">⏺</button>
+    <button id="bt" aria-label="Chat y personas">💬</button><button id="be" class="off" aria-label="Salir">📞</button>
+  </div>
+  <aside id="side" class="hide">
+    <div class="tabs"><button data-p="chat" class="a">Chat</button><button data-p="ppl">Personas</button><button id="sx">✕</button></div>
+    <div id="msgs"></div><div id="plist" class="hide"></div>
+    <div id="cin"><input id="ci" maxlength="500" placeholder="Escribe un mensaje" autocomplete="off"><button class="pill" id="cs">➤</button></div>
+  </aside>
+  <div id="aud" class="hide"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const{Room,RoomEvent,Track,VideoPresets,ConnectionState}=LivekitClient;
+const $=s=>document.querySelector(s),COARSE=matchMedia('(pointer:coarse)').matches;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',gen=()=>Array.from({length:6},()=>ALPH[Math.random()*32|0]).join('');
+const fc=c=>c.slice(0,3)+'-'+c.slice(3),fmt=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60|0).padStart(2,'0');
+const enc=new TextEncoder(),dec=new TextDecoder();
+/* si la página está en GitHub Pages, pon aquí la dirección de tu servidor de tokens, por ejemplo https://meetly.onrender.com */
+const API='';
+let facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
+const tiles=new Map(),hands=new Set();
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('s');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('s'),3000)}
+const isHostP=p=>{try{return !!JSON.parse(p.metadata||'{}').host}catch{return false}};
+
+/* ---------- entrada ---------- */
+$('#sw').onclick=()=>{mode=mode==='new'?'join':'new';$('#cd').classList.toggle('hide',mode==='new');
+  $('#go').textContent=mode==='new'?'Crear reunión':'Unirme';$('#sw').textContent=mode==='new'?'Tengo un código':'Crear una nueva';};
+const h=location.hash.slice(1).replace('-','').toUpperCase();
+if(/^[A-Z2-9]{6}$/.test(h)){$('#sw').click();$('#cd').value=fc(h)}
+$('#go').onclick=async()=>{
+  const name=$('#nm').value.trim(),create=mode==='new';
+  code=create?gen():$('#cd').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+  if(!name)return $('#err').textContent='Escribe tu nombre';
+  if(!/^[A-Z2-9]{6}$/.test(code))return $('#err').textContent='El código no es válido';
+  $('#go').disabled=true;$('#err').textContent='';
+  try{
+    const r=await fetch(API+'/api/token',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({room:code,name,create,hostKey:localStorage.getItem('hk-'+code)})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
+    isHost=d.host;hostKey=d.hostKey;if(hostKey)localStorage.setItem('hk-'+code,hostKey);
+    await enter(d.url,d.token);
+  }catch(e){$('#err').textContent=e.message;$('#go').disabled=false}
+};
+
+/* ---------- sala ---------- */
+async function enter(url,token){
+  room=new Room({
+    adaptiveStream:true,dynacast:true, /* cada quien recibe solo la calidad que realmente muestra; nadie codifica capas que nadie ve */
+    videoCaptureDefaults:{resolution:{width:1280,height:720,frameRate:30},facingMode:'user'},
+    audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},
+    publishDefaults:{simulcast:true,videoCodec:'vp8',videoEncoding:{maxBitrate:2.2e6,maxFramerate:30},
+      videoSimulcastLayers:[VideoPresets.h360,VideoPresets.h540],dtx:true,red:true,
+      screenShareEncoding:{maxBitrate:3e6,maxFramerate:30}}
+  });
+  room.on(RoomEvent.ParticipantConnected,p=>{refresh(p);people()})
+    .on(RoomEvent.ParticipantDisconnected,p=>{drop(p);people()})
+    .on(RoomEvent.TrackSubscribed,(t,pub,p)=>{if(t.kind==='audio'){$('#aud').appendChild(t.attach());recAdd(t)}refresh(p)})
+    .on(RoomEvent.TrackUnsubscribed,(t,pub,p)=>{t.detach().forEach(e=>e.remove());refresh(p)})
+    .on(RoomEvent.TrackMuted,(pub,p)=>refresh(p)).on(RoomEvent.TrackUnmuted,(pub,p)=>refresh(p))
+    .on(RoomEvent.LocalTrackPublished,pub=>{refresh(room.localParticipant);sync()})
+    .on(RoomEvent.LocalTrackUnpublished,pub=>{
+      if(pub.source===Track.Source.ScreenShare&&camWas){camWas=false;room.localParticipant.setCameraEnabled(true).catch(()=>{})}
+      refresh(room.localParticipant);sync()})
+    .on(RoomEvent.ActiveSpeakersChanged,sp=>{tiles.forEach((o,id)=>o.el.classList.toggle('sp',sp.some(s=>s.identity===id)))})
+    .on(RoomEvent.DataReceived,onData)
+    .on(RoomEvent.Reconnecting,()=>toast('Reconectando…')).on(RoomEvent.Reconnected,()=>toast('Conexión recuperada'))
+    .on(RoomEvent.AudioPlaybackStatusChanged,()=>{if(!room.canPlayAudio)toast('Toca la pantalla para activar el audio')})
+    .on(RoomEvent.Disconnected,()=>{if(room)location.reload()});
+  room.prepareConnection(url,token);
+  await room.connect(url,token);
+  $('#pre').classList.add('hide');$('#room').classList.remove('hide');
+  history.replaceState(null,'','#'+code);$('#cc').textContent='🔗 '+fc(code);
+  $('#br').classList.toggle('hide',!isHost||!window.MediaRecorder);
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)$('#bs').classList.add('hide');
+  /* el mic y la cámara se piden después de entrar: si el permiso falla, igual se queda en la llamada */
+  const lp=room.localParticipant;
+  await lp.setMicrophoneEnabled(true).catch(()=>toast('No se pudo usar el micrófono'));
+  await lp.setCameraEnabled(true).catch(()=>toast('No se pudo usar la cámara'));
+  refresh(lp);room.remoteParticipants.forEach(refresh);people();sync();
+  t0=Date.now();setInterval(()=>$('#el').textContent=fmt((Date.now()-t0)/1e3),1e3);
+  keepAwake();
+}
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)keepAwake()});
+
+/* ---------- mosaicos: la pantalla compartida reemplaza a la cámara de esa persona ---------- */
+function tile(p){
+  let o=tiles.get(p.identity);if(o)return o;
+  const el=document.createElement('div');el.className='tile';
+  el.innerHTML='<div class="av"></div><video playsinline muted></video><div class="nm"></div>';
+  $('#grid').appendChild(el);o={el,v:el.querySelector('video'),att:null};tiles.set(p.identity,o);return o;
+}
+function refresh(p){
+  const o=tile(p),local=p.isLocal;
+  const scr=p.getTrackPublication(Track.Source.ScreenShare),cam=p.getTrackPublication(Track.Source.Camera);
+  const useScr=scr&&scr.track&&!scr.isMuted,useCam=!useScr&&cam&&cam.track&&!cam.isMuted;
+  const t=useScr?scr.track:useCam?cam.track:null;
+  if(o.att!==t){if(o.att)o.att.detach(o.v);if(t)t.attach(o.v);o.att=t}
+  o.v.classList.toggle('hide',!t);o.v.classList.toggle('scr',!!useScr);o.v.classList.toggle('mir',local&&!!useCam&&facing==='user');
+  o.el.querySelector('.av').textContent=(p.name||'?')[0].toUpperCase();
+  o.el.querySelector('.av').classList.toggle('hide',!!t);
+  o.el.querySelector('.nm').textContent=(isHostP(p)?'👑 ':'')+(p.name||'')+(local?' (tú)':'')+(p.isMicrophoneEnabled?'':' 🔇')+(hands.has(p.identity)?' ✋':'');
+  o.el.classList.toggle('main',!!useScr);
+  $('#grid').classList.toggle('pres',!!$('#grid .main'));
+}
+function drop(p){const o=tiles.get(p.identity);if(o){o.att&&o.att.detach(o.v);o.el.remove();tiles.delete(p.identity)}hands.delete(p.identity);$('#grid').classList.toggle('pres',!!$('#grid .main'))}
+
+/* ---------- controles ---------- */
+function sync(){const lp=room.localParticipant;
+  $('#bf').classList.toggle('hide',!(COARSE&&lp.isCameraEnabled));$('#bm').classList.toggle('off',!lp.isMicrophoneEnabled);$('#bc').classList.toggle('off',!lp.isCameraEnabled);
+  $('#bs').classList.toggle('on',lp.isScreenShareEnabled);$('#bh').classList.toggle('on',hands.has(lp.identity))}
+$('#bm').onclick=async()=>{await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled).catch(()=>toast('Sin acceso al micrófono'));refresh(room.localParticipant);sync()};
+$('#bc').onclick=async()=>{const lp=room.localParticipant;
+  if(lp.isScreenShareEnabled)return toast('Estás compartiendo pantalla');
+  await lp.setCameraEnabled(!lp.isCameraEnabled).catch(()=>toast('Sin acceso a la cámara'));refresh(lp);sync()};
+$('#bf').onclick=async()=>{
+  const pub=room.localParticipant.getTrackPublication(Track.Source.Camera);if(!pub||!pub.videoTrack)return;
+  const next=facing==='user'?'environment':'user';
+  try{await pub.videoTrack.restartTrack({facingMode:next,resolution:{width:1280,height:720,frameRate:30}});facing=next;refresh(room.localParticipant)}
+  catch(e){toast('No se pudo girar la cámara')}
+};
+$('#bs').onclick=async()=>{const lp=room.localParticipant;
+  if(lp.isScreenShareEnabled)return lp.setScreenShareEnabled(false);
+  try{
+    camWas=lp.isCameraEnabled;
+    await lp.setScreenShareEnabled(true,{audio:true,contentHint:'detail',resolution:{width:1920,height:1080,frameRate:30}});
+    if(camWas)await lp.setCameraEnabled(false); /* la pantalla ocupa el lugar de la cámara y la cámara deja de enviarse: ahorra red y CPU */
+  }catch(e){camWas=false;toast('No se pudo compartir la pantalla')}
+};
+function send(o){room.localParticipant.publishData(enc.encode(JSON.stringify(o)),{reliable:true,topic:'m'})}
+$('#bh').onclick=()=>{const id=room.localParticipant.identity,up=!hands.has(id);setHand(id,up);send({t:'hand',up})};
+function setHand(id,up){up?hands.add(id):hands.delete(id);const p=id===room.localParticipant.identity?room.localParticipant:room.remoteParticipants.get(id);if(p)refresh(p);sync();if(up&&id!==room.localParticipant.identity)toast('✋ '+(p?p.name:'Alguien')+' levantó la mano')}
+function onData(buf,p){let m;try{m=JSON.parse(dec.decode(buf))}catch{return}if(!p)return;
+  if(m.t==='chat'&&typeof m.m==='string')addMsg(p.name,m.m.slice(0,500));
+  if(m.t==='hand')setHand(p.identity,!!m.up)}
+function addMsg(n,t){const d=document.createElement('div'),b=document.createElement('b');b.textContent=n+': ';d.append(b,document.createTextNode(t));$('#msgs').appendChild(d);$('#msgs').scrollTop=1e9;
+  if($('#side').classList.contains('hide'))$('#bt').classList.add('on')}
+function chat(){const v=$('#ci').value.trim();if(!v)return;send({t:'chat',m:v});addMsg('Tú',v);$('#ci').value=''}
+$('#cs').onclick=chat;$('#ci').onkeydown=e=>{if(e.key==='Enter')chat()};
+
+/* ---------- panel ---------- */
+$('#bt').onclick=()=>{$('#side').classList.toggle('hide');$('#bt').classList.remove('on')};$('#sx').onclick=()=>$('#side').classList.add('hide');
+document.querySelectorAll('.tabs [data-p]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs [data-p]').forEach(x=>x.classList.toggle('a',x===b));
+  const c=b.dataset.p==='chat';$('#msgs').classList.toggle('hide',!c);$('#cin').classList.toggle('hide',!c);$('#plist').classList.toggle('hide',c);if(!c)people()});
+async function admin(action,identity){
+  const r=await fetch(API+'/api/admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:code,hostKey,action,identity})});
+  toast(r.ok?'Listo':'No se pudo completar')}
+function people(){const L=$('#plist');L.textContent='';
+  if(isHost){const a=document.createElement('div');a.className='row';a.innerHTML='<span>Silenciar a todos</span><button>Aplicar</button>';a.querySelector('button').onclick=()=>admin('muteall');L.appendChild(a)}
+  [room.localParticipant,...room.remoteParticipants.values()].forEach(p=>{
+    const r=document.createElement('div'),s=document.createElement('span');r.className='row';
+    s.textContent=(isHostP(p)?'👑 ':'')+p.name+(p.isLocal?' (tú)':'');r.appendChild(s);
+    if(isHost&&!p.isLocal){[['Silenciar','mute'],['Expulsar','kick']].forEach(([t,a])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>admin(a,p.identity);r.appendChild(b)})}
+    L.appendChild(r)})}
+$('#cc').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);toast('Enlace copiado')}catch{toast(location.href)}};
+$('#be').onclick=()=>{if(confirm('¿Salir de la reunión?')){const r=room;room=null;r.disconnect();location.hash='';location.reload()}};
+addEventListener('keydown',e=>{if(!room||/INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+  if(k==='m')$('#bm').click();if(k==='v')$('#bc').click();if(k==='h')$('#bh').click()});
+
+/* ---------- grabación de audio (solo anfitrión) ----------
+   Mezcla el audio de todos en un solo archivo. Para grabar video con calidad de reunión,
+   lo correcto es LiveKit Egress en el servidor (ver README). */
+let mr=null,rctx=null,rdest=null,chunks=[];
+function recAdd(t){if(!rctx)return;try{rctx.createMediaStreamSource(new MediaStream([t.mediaStreamTrack])).connect(rdest)}catch{}}
+$('#br').onclick=()=>{
+  if(mr){mr.stop();return}
+  rctx=new(window.AudioContext||window.webkitAudioContext)();rdest=rctx.createMediaStreamDestination();
+  room.remoteParticipants.forEach(p=>p.audioTrackPublications.forEach(x=>x.track&&recAdd(x.track)));
+  const m=room.localParticipant.getTrackPublication(Track.Source.Microphone);if(m&&m.track)recAdd(m.track);
+  const mt=['audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  chunks=[];mr=new MediaRecorder(rdest.stream,mt?{mimeType:mt,audioBitsPerSecond:64e3}:{});
+  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  mr.onstop=()=>{const b=new Blob(chunks,{type:mr.mimeType}),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download='meetly-'+code+(mr.mimeType.includes('mp4')?'.m4a':'.webm');a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),6e4);rctx.close();rctx=null;mr=null;$('#rec').classList.add('hide');$('#br').classList.remove('on')};
+  mr.start(5000);$('#rec').classList.remove('hide');$('#br').classList.add('on');toast('Grabando audio de la reunión');
+};
+</script></body></html>

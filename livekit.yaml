@@ -1,0 +1,8 @@
+# Servidor de medios (SFU). Cambia las llaves y pon tu IP pública.
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882        # un solo puerto UDP para todo: más fácil de abrir en el firewall
+  use_external_ip: true
+keys:
+  devkey: cambia-esta-clave-por-una-de-32-caracteres-o-mas
