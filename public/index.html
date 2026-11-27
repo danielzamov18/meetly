@@ -52,7 +52,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.4</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.5</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -80,14 +80,13 @@ input:focus{border-color:var(--ac)}
 <div id="toast"></div>
 
 <script>
-const{Room,RoomEvent,Track,VideoPresets,ConnectionState}=LivekitClient;
+const{Room,RoomEvent,Track,VideoPresets}=LivekitClient;
 const $=s=>document.querySelector(s),COARSE=matchMedia('(pointer:coarse)').matches;
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',gen=()=>Array.from({length:6},()=>ALPH[Math.random()*32|0]).join('');
 const fc=c=>c.slice(0,3)+'-'+c.slice(3),fmt=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60|0).padStart(2,'0');
 const enc=new TextEncoder(),dec=new TextDecoder();
-/* si la página está en GitHub Pages, pon aquí la dirección de tu servidor de tokens, por ejemplo https://meetly.onrender.com */
 const API='';
-let myToken='',facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
+let myToken='',facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,wake=null;
 const tiles=new Map(),hands=new Set();
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('s');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('s'),3000)}
@@ -116,7 +115,7 @@ $('#go').onclick=async()=>{unlockAudio();
 /* ---------- sala ---------- */
 async function enter(url,token){
   room=new Room({
-    adaptiveStream:true,dynacast:true, /* cada quien recibe solo la calidad que realmente muestra; nadie codifica capas que nadie ve */
+    adaptiveStream:true,dynacast:true,
     videoCaptureDefaults:{resolution:{width:1280,height:720,frameRate:30},facingMode:'user'},
     audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},
     publishDefaults:{simulcast:true,videoCodec:'vp8',videoEncoding:{maxBitrate:2.2e6,maxFramerate:30},
@@ -125,12 +124,38 @@ async function enter(url,token){
   });
   room.on(RoomEvent.ParticipantConnected,p=>{refresh(p);people()})
     .on(RoomEvent.ParticipantDisconnected,p=>{drop(p);people()})
-    .on(RoomEvent.TrackSubscribed,(t,pub,p)=>{if(t.kind==='audio'){$('#aud').appendChild(t.attach());recAdd(t)}refresh(p)})
-    .on(RoomEvent.TrackUnsubscribed,(t,pub,p)=>{t.detach().forEach(e=>e.remove());refresh(p)})
-    .on(RoomEvent.TrackMuted,(pub,p)=>refresh(p)).on(RoomEvent.TrackUnmuted,(pub,p)=>refresh(p))
-    .on(RoomEvent.LocalTrackPublished,pub=>{refresh(room.localParticipant);sync()})
+    .on(RoomEvent.TrackSubscribed,(t,pub,p)=>{
+      if(t.kind==='audio'){$('#aud').appendChild(t.attach());recAdd(t)}
+      if(t.mediaStreamTrack)t.mediaStreamTrack.addEventListener('ended',()=>refresh(p),{once:true});
+      refresh(p);
+    })
+    .on(RoomEvent.TrackUnsubscribed,(t,pub,p)=>{
+      t.detach().forEach(e=>{e.srcObject=null;e.remove()});
+      if(pub.source===Track.Source.ScreenShare)rmTile(p.identity+'#s');
+      refresh(p);
+    })
+    .on(RoomEvent.TrackUnpublished,(pub,p)=>{
+      if(pub.source===Track.Source.ScreenShare)rmTile(p.identity+'#s');
+      refresh(p);
+    })
+    .on(RoomEvent.TrackMuted,(pub,p)=>refresh(p))
+    .on(RoomEvent.TrackUnmuted,(pub,p)=>refresh(p))
+    .on(RoomEvent.LocalTrackPublished,pub=>{
+      if(pub.track&&pub.track.mediaStreamTrack){
+        pub.track.mediaStreamTrack.addEventListener('ended',()=>{
+          if(pub.source===Track.Source.ScreenShare){
+            rmTile(room.localParticipant.identity+'#s');
+            room.localParticipant.setScreenShareEnabled(false).catch(()=>{});
+          }
+          refresh(room.localParticipant);sync();
+        },{once:true});
+      }
+      refresh(room.localParticipant);sync();
+    })
     .on(RoomEvent.LocalTrackUnpublished,pub=>{
-      refresh(room.localParticipant);sync()})
+      if(pub.source===Track.Source.ScreenShare)rmTile(room.localParticipant.identity+'#s');
+      refresh(room.localParticipant);sync();
+    })
     .on(RoomEvent.ParticipantMetadataChanged,(old,p)=>{
       if(p.isLocal){const was=isHost;isHost=isHostP(p);
         $('#br').classList.toggle('hide',!isHost||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream);
@@ -147,7 +172,6 @@ async function enter(url,token){
   history.replaceState(null,'','#'+code);$('#cc').textContent='🔗 '+fc(code);
   $('#br').classList.toggle('hide',!isHost||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)$('#bs').classList.add('hide');
-  /* el mic y la cámara se piden después de entrar: si el permiso falla, igual se queda en la llamada */
   const lp=room.localParticipant;
   await lp.setMicrophoneEnabled(true).catch(()=>toast('No se pudo usar el micrófono'));
   await lp.setCameraEnabled(true).catch(()=>toast('No se pudo usar la cámara'));
@@ -158,36 +182,73 @@ async function enter(url,token){
 async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room){keepAwake();if(chatOpen())clearUnread();else document.title='Meetly'}});
 
-/* ---------- mosaicos: la pantalla compartida reemplaza a la cámara de esa persona ---------- */
+/* ---------- mosaicos ---------- */
 function mk(id){
   let o=tiles.get(id);if(o)return o;
   const el=document.createElement('div');el.className='tile';
-  el.innerHTML='<div class="av"></div><video playsinline muted></video><div class="nm"></div>';
+  el.innerHTML='<div class="av"></div><video playsinline muted autoplay></video><div class="nm"></div>';
   $('#grid').appendChild(el);o={el,v:el.querySelector('video'),att:null,label:''};tiles.set(id,o);return o;
 }
-function bind(o,t){if(o.att!==t){if(o.att)o.att.detach(o.v);if(t)t.attach(o.v);o.att=t}o.v.classList.toggle('hide',!t);o.el.querySelector('.av').classList.toggle('hide',!!t)}
-function rmTile(id){const o=tiles.get(id);if(o){o.att&&o.att.detach(o.v);o.el.remove();tiles.delete(id)}}
+function bind(o,t){
+  if(o.att!==t){
+    if(o.att){try{o.att.detach(o.v)}catch{}}
+    o.v.srcObject=null;
+    if(t){t.attach(o.v);o.v.play().catch(()=>{})}
+    o.att=t;
+  }else if(!t&&o.v.srcObject){
+    o.v.srcObject=null;
+  }
+  o.v.classList.toggle('hide',!t);
+  o.el.querySelector('.av').classList.toggle('hide',!!t);
+}
+function rmTile(id){
+  const o=tiles.get(id);
+  if(o){
+    if(o.att){try{o.att.detach(o.v)}catch{}}
+    o.v.pause();
+    o.v.srcObject=null;
+    o.v.load();
+    o.el.remove();
+    tiles.delete(id);
+  }
+  pres();
+}
 function pres(){$('#grid').classList.toggle('pres',!!$('#grid .main'))}
+function isLive(pub){
+  return !!(pub&&pub.track&&!pub.isMuted&&pub.track.mediaStreamTrack&&pub.track.mediaStreamTrack.readyState==='live');
+}
 function refresh(p){
+  if(!p)return;
   const local=p.isLocal,cam=p.getTrackPublication(Track.Source.Camera),scr=p.getTrackPublication(Track.Source.ScreenShare);
-  const useCam=cam&&cam.track&&!cam.isMuted,useScr=scr&&scr.track&&!scr.isMuted;
+  const useCam=isLive(cam),useScr=isLive(scr);
   const o=mk(p.identity);bind(o,useCam?cam.track:null);
   o.v.classList.toggle('mir',local&&facing==='user');
   o.label=(isHostP(p)?'👑 ':'')+(p.name||'')+(local?' (tú)':'')+(p.isMicrophoneEnabled?'':' 🔇')+(hands.has(p.identity)?' ✋':'');
   o.el.querySelector('.nm').textContent=o.label;
   o.el.querySelector('.av').textContent=(p.name||'?')[0].toUpperCase();
-  /* la pantalla es un cuadro aparte; la cámara sigue con su propio cuadro */
+
   const sid=p.identity+'#s';
-  if(useScr){const s2=mk(sid);bind(s2,scr.track);s2.v.classList.add('scr');s2.el.classList.add('main');s2.label='🖥️ '+(p.name||'');s2.el.querySelector('.nm').textContent=s2.label}
-  else rmTile(sid);
+  if(useScr){
+    const s2=mk(sid);
+    bind(s2,scr.track);
+    s2.v.classList.add('scr');
+    s2.el.classList.add('main');
+    s2.label='🖥️ '+(p.name||'');
+    s2.el.querySelector('.nm').textContent=s2.label;
+  }else{
+    rmTile(sid);
+  }
   pres();
 }
 function drop(p){rmTile(p.identity);rmTile(p.identity+'#s');hands.delete(p.identity);pres()}
 
 /* ---------- controles ---------- */
 function sync(){const lp=room.localParticipant;
-  $('#bf').classList.toggle('hide',!(COARSE&&lp.isCameraEnabled));$('#bm').classList.toggle('off',!lp.isMicrophoneEnabled);$('#bc').classList.toggle('off',!lp.isCameraEnabled);
-  $('#bs').classList.toggle('on',lp.isScreenShareEnabled);$('#bh').classList.toggle('on',hands.has(lp.identity))}
+  $('#bf').classList.toggle('hide',!(COARSE&&lp.isCameraEnabled));
+  $('#bm').classList.toggle('off',!lp.isMicrophoneEnabled);
+  $('#bc').classList.toggle('off',!lp.isCameraEnabled);
+  $('#bs').classList.toggle('on',lp.isScreenShareEnabled);
+  $('#bh').classList.toggle('on',hands.has(lp.identity))}
 $('#bm').onclick=async()=>{await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled).catch(()=>toast('Sin acceso al micrófono'));refresh(room.localParticipant);sync()};
 $('#bc').onclick=async()=>{const lp=room.localParticipant;
   await lp.setCameraEnabled(!lp.isCameraEnabled).catch(()=>toast('Sin acceso a la cámara'));refresh(lp);sync()};
@@ -198,14 +259,20 @@ $('#bf').onclick=async()=>{
   catch(e){toast('No se pudo girar la cámara')}
 };
 $('#bs').onclick=async()=>{const lp=room.localParticipant;
-  if(lp.isScreenShareEnabled)return lp.setScreenShareEnabled(false);
-  try{await lp.setScreenShareEnabled(true,{audio:true,contentHint:'detail',resolution:{width:1920,height:1080,frameRate:30}})}
-  catch(e){toast('No se pudo compartir la pantalla')}
+  if(lp.isScreenShareEnabled){
+    rmTile(lp.identity+'#s');
+    await lp.setScreenShareEnabled(false).catch(()=>{});
+    refresh(lp);sync();
+    return;
+  }
+  try{
+    await lp.setScreenShareEnabled(true,{audio:true,contentHint:'detail',resolution:{width:1920,height:1080,frameRate:30}});
+    refresh(lp);sync();
+  }catch(e){toast('No se pudo compartir la pantalla')}
 };
 function send(o){room.localParticipant.publishData(enc.encode(JSON.stringify(o)),{reliable:true,topic:'m'})}
 $('#bh').onclick=()=>{const id=room.localParticipant.identity,up=!hands.has(id);setHand(id,up);send({t:'hand',up})};
 function setHand(id,up){up?hands.add(id):hands.delete(id);const p=id===room.localParticipant.identity?room.localParticipant:room.remoteParticipants.get(id);if(p)refresh(p);sync();if(up&&id!==room.localParticipant.identity){handSound();if(navigator.vibrate)navigator.vibrate(120);toast('✋ '+(p?p.name:'Alguien')+' levantó la mano')}}
-/* reacciones con emoji: solo se aceptan estas seis, así nadie puede mandar otra cosa */
 const EMO=['👍','👏','❤️','😂','🎉','😮'];
 EMO.forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>{$('#emo').classList.add('hide');send({t:'emo',e});burst(room.localParticipant.identity,e)};$('#emo').appendChild(b)});
 $('#bj').onclick=ev=>{ev.stopPropagation();$('#emo').classList.toggle('hide')};
@@ -218,7 +285,6 @@ function onData(buf,p){let m;try{m=JSON.parse(dec.decode(buf))}catch{return}if(!
 let unread=0,beepCtx=null;
 function chatOpen(){return !$('#side').classList.contains('hide')&&!$('#msgs').classList.contains('hide')}
 function clearUnread(){unread=0;$('#bdg').classList.add('hide');document.title='Meetly'}
-/* el navegador mantiene el audio bloqueado hasta un toque del usuario: se activa al entrar y se reanuda antes de cada sonido */
 function unlockAudio(){try{beepCtx=beepCtx||new(window.AudioContext||window.webkitAudioContext)();if(beepCtx.state==='suspended')beepCtx.resume()}catch{}}
 function handSound(){try{unlockAudio();const c=beepCtx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';
   o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(1000,t+.1);
@@ -255,10 +321,7 @@ $('#be').onclick=()=>{if(confirm('¿Salir de la reunión?')){const r=room;room=n
 addEventListener('keydown',e=>{if(!room||/INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
   if(k==='m')$('#bm').click();if(k==='v')$('#bc').click();if(k==='h')$('#bh').click()});
 
-/* ---------- grabación de video (solo anfitrión) ----------
-   Dibuja los cuadros de la sala en un lienzo de 1280x720 y lo graba junto con el audio de todos.
-   Se graba en este dispositivo: hay que dejar la pestaña abierta. Un temporizador en un Worker
-   evita que el navegador lo frene cuando la pestaña queda en segundo plano. */
+/* ---------- grabación de video (solo anfitrión) ---------- */
 let mr=null,rctx=null,rdest=null,chunks=[],cv=null,tk=null;
 function recAdd(t){if(!rctx)return;try{rctx.createMediaStreamSource(new MediaStream([t.mediaStreamTrack])).connect(rdest)}catch{}}
 function cell(c,o,x,y,w,h,contain){
