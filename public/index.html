@@ -48,7 +48,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones.</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.3</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -82,7 +82,7 @@ const fc=c=>c.slice(0,3)+'-'+c.slice(3),fmt=s=>String(s/60|0).padStart(2,'0')+':
 const enc=new TextEncoder(),dec=new TextDecoder();
 /* si la página está en GitHub Pages, pon aquí la dirección de tu servidor de tokens, por ejemplo https://meetly.onrender.com */
 const API='';
-let facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
+let myToken='',facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
 const tiles=new Map(),hands=new Set();
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('s');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('s'),3000)}
@@ -103,7 +103,7 @@ $('#go').onclick=async()=>{unlockAudio();
     const r=await fetch(API+'/api/token',{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({room:code,name,create,hostKey:localStorage.getItem('hk-'+code)})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
-    isHost=d.host;hostKey=d.hostKey;if(hostKey)localStorage.setItem('hk-'+code,hostKey);
+    isHost=d.host;hostKey=d.hostKey;myToken=d.token;if(hostKey)localStorage.setItem('hk-'+code,hostKey);
     await enter(d.url,d.token);
   }catch(e){$('#err').textContent=e.message;$('#go').disabled=false}
 };
@@ -126,6 +126,11 @@ async function enter(url,token){
     .on(RoomEvent.LocalTrackPublished,pub=>{refresh(room.localParticipant);sync()})
     .on(RoomEvent.LocalTrackUnpublished,pub=>{
       refresh(room.localParticipant);sync()})
+    .on(RoomEvent.ParticipantMetadataChanged,(old,p)=>{
+      if(p.isLocal){const was=isHost;isHost=isHostP(p);
+        $('#br').classList.toggle('hide',!isHost||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream);
+        if(isHost&&!was)toast('🛡️ Ahora eres administrador');if(!isHost&&was)toast('Ya no eres administrador')}
+      refresh(p);people()})
     .on(RoomEvent.ActiveSpeakersChanged,sp=>{tiles.forEach((o,id)=>o.el.classList.toggle('sp',sp.some(s=>s.identity===id)))})
     .on(RoomEvent.DataReceived,onData)
     .on(RoomEvent.Reconnecting,()=>toast('Reconectando…')).on(RoomEvent.Reconnected,()=>toast('Conexión recuperada'))
@@ -223,14 +228,15 @@ document.querySelectorAll('.tabs [data-p]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs [data-p]').forEach(x=>x.classList.toggle('a',x===b));
   const c=b.dataset.p==='chat';$('#msgs').classList.toggle('hide',!c);$('#cin').classList.toggle('hide',!c);$('#plist').classList.toggle('hide',c);if(!c)people();else clearUnread()});
 async function admin(action,identity){
-  const r=await fetch(API+'/api/admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:code,hostKey,action,identity})});
+  const r=await fetch(API+'/api/admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:code,hostKey,token:myToken,action,identity})});
   toast(r.ok?'Listo':'No se pudo completar')}
 function people(){const L=$('#plist');L.textContent='';
   if(isHost){const a=document.createElement('div');a.className='row';a.innerHTML='<span>Silenciar a todos</span><button>Aplicar</button>';a.querySelector('button').onclick=()=>admin('muteall');L.appendChild(a)}
   [room.localParticipant,...room.remoteParticipants.values()].forEach(p=>{
     const r=document.createElement('div'),s=document.createElement('span');r.className='row';
     s.textContent=(isHostP(p)?'👑 ':'')+p.name+(p.isLocal?' (tú)':'');r.appendChild(s);
-    if(isHost&&!p.isLocal){[['Silenciar','mute'],['Expulsar','kick']].forEach(([t,a])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>admin(a,p.identity);r.appendChild(b)})}
+    if(!p.isLocal&&hostKey)[[isHostP(p)?'Quitar admin':'Hacer admin',isHostP(p)?'demote':'promote']].forEach(([t,a])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>admin(a,p.identity);r.appendChild(b)});
+    if(isHost&&!p.isLocal&&(hostKey||!isHostP(p))){[['Silenciar','mute'],['Expulsar','kick']].forEach(([t,a])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>admin(a,p.identity);r.appendChild(b)})}
     L.appendChild(r)})}
 $('#cc').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);toast('Enlace copiado')}catch{toast(location.href)}};
 $('#be').onclick=()=>{if(confirm('¿Salir de la reunión?')){const r=room;room=null;r.disconnect();location.hash='';location.reload()}};
