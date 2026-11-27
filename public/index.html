@@ -43,12 +43,16 @@ input:focus{border-color:var(--ac)}
 .row span{flex:1}.row button{background:#0005;border-radius:8px;padding:4px 8px;font-size:12px}
 #cin{display:flex;gap:6px;margin-top:8px}
 #bt{position:relative}.bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--rd);font-size:12px;line-height:20px;padding:0 5px}
+#emo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--sf);border-radius:20px;padding:8px;display:flex;gap:4px;z-index:6;box-shadow:0 10px 30px #0008}
+#emo button{font-size:28px;width:48px;height:48px;background:none;border-radius:12px}#emo button:active{background:var(--sf2)}
+.fl{position:absolute;bottom:34px;font-size:40px;animation:fl 2s ease-out forwards;pointer-events:none;z-index:2}
+@keyframes fl{to{transform:translateY(-130px) scale(1.3);opacity:0}}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#12132a;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:.3s}
 #toast.s{opacity:1}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.3</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.4</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -61,7 +65,7 @@ input:focus{border-color:var(--ac)}
   <div id="grid"></div>
   <div id="bar">
     <button id="bm" aria-label="Micrófono">🎤</button><button id="bc" aria-label="Cámara">📷</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button>
-    <button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bh" aria-label="Levantar la mano">✋</button>
+    <button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bj" aria-label="Reacciones">😀</button>
     <button id="br" class="hide" aria-label="Grabar video">⏺</button>
     <button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button><button id="be" class="off" aria-label="Salir">📞</button>
   </div>
@@ -70,6 +74,7 @@ input:focus{border-color:var(--ac)}
     <div id="msgs"></div><div id="plist" class="hide"></div>
     <div id="cin"><input id="ci" maxlength="500" placeholder="Escribe un mensaje" autocomplete="off"><button class="pill" id="cs">➤</button></div>
   </aside>
+  <div id="emo" class="hide"></div>
   <div id="aud" class="hide"></div>
 </div>
 <div id="toast"></div>
@@ -200,9 +205,16 @@ $('#bs').onclick=async()=>{const lp=room.localParticipant;
 function send(o){room.localParticipant.publishData(enc.encode(JSON.stringify(o)),{reliable:true,topic:'m'})}
 $('#bh').onclick=()=>{const id=room.localParticipant.identity,up=!hands.has(id);setHand(id,up);send({t:'hand',up})};
 function setHand(id,up){up?hands.add(id):hands.delete(id);const p=id===room.localParticipant.identity?room.localParticipant:room.remoteParticipants.get(id);if(p)refresh(p);sync();if(up&&id!==room.localParticipant.identity){handSound();if(navigator.vibrate)navigator.vibrate(120);toast('✋ '+(p?p.name:'Alguien')+' levantó la mano')}}
+/* reacciones con emoji: solo se aceptan estas seis, así nadie puede mandar otra cosa */
+const EMO=['👍','👏','❤️','😂','🎉','😮'];
+EMO.forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>{$('#emo').classList.add('hide');send({t:'emo',e});burst(room.localParticipant.identity,e)};$('#emo').appendChild(b)});
+$('#bj').onclick=ev=>{ev.stopPropagation();$('#emo').classList.toggle('hide')};
+document.addEventListener('click',()=>$('#emo').classList.add('hide'));
+function burst(id,e){const o=tiles.get(id);if(!o)return;const s=document.createElement('span');s.className='fl';s.textContent=e;s.style.left=(15+Math.random()*60)+'%';o.el.appendChild(s);setTimeout(()=>s.remove(),2000)}
 function onData(buf,p){let m;try{m=JSON.parse(dec.decode(buf))}catch{return}if(!p)return;
   if(m.t==='chat'&&typeof m.m==='string')addMsg(p.name,m.m.slice(0,500));
-  if(m.t==='hand')setHand(p.identity,!!m.up)}
+  if(m.t==='hand')setHand(p.identity,!!m.up);
+  if(m.t==='emo'&&EMO.includes(m.e))burst(p.identity,m.e)}
 let unread=0,beepCtx=null;
 function chatOpen(){return !$('#side').classList.contains('hide')&&!$('#msgs').classList.contains('hide')}
 function clearUnread(){unread=0;$('#bdg').classList.add('hide');document.title='Meetly'}
