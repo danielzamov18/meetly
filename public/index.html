@@ -22,17 +22,23 @@ input:focus{border-color:var(--ac)}
 #top{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:14px;color:var(--mt)}
 #top button{background:var(--sf);border-radius:10px;padding:6px 10px}
 #rec{color:var(--rd)}
-#grid{flex:1;min-height:0;display:grid;gap:8px;padding:4px 8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));grid-auto-rows:minmax(150px,1fr);overflow:auto}
-#grid.pres{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));grid-template-rows:minmax(0,1fr);grid-auto-rows:96px}
-#grid.pres .main{grid-column:1/-1;grid-row:1}
-.tile{position:relative;background:var(--sf);border-radius:16px;overflow:hidden;min-height:0;display:grid;place-items:center}
+#grid{flex:1;min-height:0;position:relative;overflow:auto;margin:4px 8px}
+.tile{position:absolute;background:var(--sf);border-radius:14px;overflow:hidden;display:grid;place-items:center;transition:left .2s,top .2s,width .2s,height .2s}
 .tile.sp{box-shadow:0 0 0 3px var(--ac)}
 .tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 .tile video.scr{object-fit:contain}.tile video.mir{transform:scaleX(-1)}
 .av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:var(--sf2)}
 .nm{position:absolute;left:8px;bottom:8px;max-width:85%;background:#000a;border-radius:8px;padding:3px 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bar{display:flex;justify-content:center;gap:10px;padding:8px 10px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
-#bar button{width:50px;height:50px;border-radius:50%;background:var(--sf2);font-size:20px}
+#bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:8px 14px calc(12px + env(safe-area-inset-bottom))}
+.g{display:flex;gap:10px;align-items:center}.gc{justify-content:center}.gr{justify-content:flex-end}
+#bar button{position:relative;width:50px;height:50px;border-radius:50%;background:var(--sf2);font-size:20px}
+#be{width:72px!important;border-radius:26px!important;background:var(--rd)!important}
+#bm{order:1}#be{order:2}#bc{order:3}#bh{order:4}#bmore{order:5;display:none}
+#more{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--sf);border-radius:20px;padding:8px;z-index:6;display:grid;gap:2px;box-shadow:0 10px 30px #0008}
+#more button{background:none;text-align:left;padding:13px;border-radius:12px}#more button:active{background:var(--sf2)}
+@media(max-width:700px){#bar{grid-template-columns:1fr;padding-left:10px;padding-right:10px}.gl,.gr{display:none}.gc{justify-content:space-between}
+  #be{order:1}#bc{order:2}#bm{order:3}#bh{order:4}#bmore{order:5;display:block}}
+@media(min-width:861px){#room.sb #grid{margin-right:360px}}
 #bar button.off{background:var(--rd)}#bar button.on{background:var(--ac)}
 #side{position:fixed;inset:auto 0 0 0;height:min(70dvh,520px);background:var(--sf);border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:12px;z-index:5}
 @media(min-width:861px){#side{inset:60px 12px 80px auto;width:340px;height:auto;border-radius:20px}}
@@ -52,7 +58,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.6</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.7</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -63,12 +69,11 @@ input:focus{border-color:var(--ac)}
 <div id="room" class="hide">
   <div id="top"><button id="cc" aria-label="Copiar enlace"></button><span id="el">00:00</span><span id="rec" class="hide">● REC</span></div>
   <div id="grid"></div>
-  <div id="bar">
-    <button id="bm" aria-label="Micrófono">🎤</button><button id="bc" aria-label="Cámara">📷</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button>
-    <button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bj" aria-label="Reacciones">😀</button>
-    <button id="br" class="hide" aria-label="Grabar video">⏺</button>
-    <button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button><button id="be" class="off" aria-label="Salir">📞</button>
+  <div id="bar"><div class="g gl"></div>
+    <div class="g gc"><button id="bm" aria-label="Micrófono">🎤</button><button id="be" class="off" aria-label="Salir">📞</button><button id="bc" aria-label="Cámara">📷</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bmore" aria-label="Más opciones">⋮</button></div>
+    <div class="g gr"><button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bj" aria-label="Reacciones">😀</button><button id="br" class="hide" aria-label="Grabar video">⏺</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button><button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button></div>
   </div>
+  <div id="more" class="hide"></div>
   <aside id="side" class="hide">
     <div class="tabs"><button data-p="chat" class="a">Chat</button><button data-p="ppl">Personas</button><button id="sx">✕</button></div>
     <div id="msgs"></div><div id="plist" class="hide"></div>
@@ -182,6 +187,7 @@ function mk(id){
   let o=tiles.get(id);if(o)return o;
   const el=document.createElement('div');el.className='tile';
   el.innerHTML='<div class="av"></div><video playsinline muted autoplay></video><div class="nm"></div>';
+  el.querySelector('video').addEventListener('loadedmetadata',L);el.querySelector('video').addEventListener('resize',L);
   $('#grid').appendChild(el);o={el,v:el.querySelector('video'),att:null,label:''};tiles.set(id,o);return o;
 }
 function bind(o,t){
@@ -198,7 +204,47 @@ function rmTile(id){
   if(o){if(o.att){try{o.att.detach(o.v)}catch{}}o.v.pause();o.v.srcObject=null;o.el.remove();tiles.delete(id)}
   pres();
 }
-function pres(){$('#grid').classList.toggle('pres',!!$('#grid .main'))}
+function pres(){$('#grid').classList.toggle('pres',!!$('#grid .main'));L()}
+/* distribución tipo Meet: cada cuadro respeta la forma real de su video (vertical si es celular, horizontal si es PC)
+   y se reparte el espacio para que todos quepan lo más grande posible */
+let lq=0;function L(){cancelAnimationFrame(lq);lq=requestAnimationFrame(layout)}
+const ar=o=>{const w=o.v.videoWidth,x=o.v.videoHeight;return o.att&&w&&x?Math.min(Math.max(w/x,.5),2):16/9};
+function layout(){
+  if(!room)return;
+  const G=$('#grid'),W=G.clientWidth,H=G.clientHeight,g=8;if(!W||!H)return;
+  const all=[...tiles.entries()];if(!all.length)return;
+  all.forEach(([,o])=>o.el.style.zIndex='');
+  const put=(o,x,y,w,hh)=>{const s=o.el.style;s.left=Math.round(x)+'px';s.top=Math.round(y)+'px';s.width=Math.round(w)+'px';s.height=Math.round(hh)+'px'};
+  const phone=W<700,mains=all.filter(([,o])=>o.el.classList.contains('main')),rest=all.filter(e=>!mains.includes(e));
+  if(mains.length){
+    /* presentación: la pantalla grande y los participantes en una columna a la derecha (en celular, en una fila abajo) */
+    mains.slice(1).forEach(e=>rest.push(e));
+    if(phone){const th=rest.length?110:0,mh=H-(th?th+g:0);put(mains[0][1],0,0,W,mh);rest.forEach(([,o],i)=>put(o,i*(th*1.6+g),mh+g,th*1.6,th))}
+    else{const sw=rest.length?196:0,th=Math.max(84,Math.min(120,(H-(rest.length-1)*g)/Math.max(rest.length,1)));
+      put(mains[0][1],0,0,W-(sw?sw+g:0),H);rest.forEach(([,o],i)=>put(o,W-sw,i*(th+g),sw,th))}
+    return;
+  }
+  if(phone&&all.length===2){
+    const li=all.findIndex(([id])=>id===room.localParticipant.identity);
+    if(li>-1){const big=all[1-li][1],me=all[li][1],pw=Math.min(W*.3,130);
+      put(big,0,0,W,H);put(me,W-pw-10,H-pw/ar(me)-10,pw,pw/ar(me));me.el.style.zIndex=3;return}
+  }
+  const ars=all.map(([,o])=>ar(o));
+  const fit=t=>{const rows=[];let row=[],w=0;ars.forEach((a,i)=>{const tw=t*a;if(row.length&&w+g+tw>W){rows.push(row);row=[];w=0}w+=(row.length?g:0)+tw;row.push(i)});rows.push(row);return rows};
+  const ok=t=>{const r=fit(t).length;return r*t+(r-1)*g<=H};
+  let lo=30,hi=Math.min(H,W/Math.max(...ars));if(hi<lo)lo=hi;
+  for(let k=0;k<22;k++){const m=(lo+hi)/2;ok(m)?lo=m:hi=m}
+  const t=Math.floor(lo),rows=fit(t);let y=(H-(rows.length*t+(rows.length-1)*g))/2;
+  rows.forEach(row=>{const ws=row.map(i=>Math.floor(t*ars[i])),rw=ws.reduce((a,b)=>a+b,0)+(row.length-1)*g;let x=(W-rw)/2;
+    row.forEach((i,j)=>{put(all[i][1],x,y,ws[j],t);x+=ws[j]+g});y+=t+g});
+}
+new ResizeObserver(L).observe($('#grid'));addEventListener('resize',L);
+/* menú ⋮ del celular: reúne lo que no cabe en la barra */
+const MORE=[['bs','🖥️ Compartir pantalla'],['bj','😀 Reacciones'],['bt','💬 Chat y personas'],['br','⏺ Grabar reunión'],['bf','🔄 Girar cámara']];
+$('#bmore').onclick=ev=>{ev.stopPropagation();const m=$('#more');if(!m.classList.contains('hide'))return m.classList.add('hide');
+  m.textContent='';MORE.forEach(([id,t])=>{if($('#'+id).classList.contains('hide'))return;const b=document.createElement('button');b.textContent=t;
+    b.onclick=e2=>{e2.stopPropagation();m.classList.add('hide');$('#'+id).click()};m.appendChild(b)});m.classList.remove('hide')};
+document.addEventListener('click',()=>$('#more').classList.add('hide'));
 /* una pista cuenta solo si existe, no está en silencio y sigue viva: así no queda el último cuadro congelado */
 function isLive(pub){return !!(pub&&pub.track&&!pub.isMuted&&pub.track.mediaStreamTrack&&pub.track.mediaStreamTrack.readyState==='live')}
 function refresh(p){
@@ -251,7 +297,7 @@ function onData(buf,p){let m;try{m=JSON.parse(dec.decode(buf))}catch{return}if(!
   if(m.t==='emo'&&EMO.includes(m.e))burst(p.identity,m.e)}
 let unread=0,beepCtx=null;
 function chatOpen(){return !$('#side').classList.contains('hide')&&!$('#msgs').classList.contains('hide')}
-function clearUnread(){unread=0;$('#bdg').classList.add('hide');document.title='Meetly'}
+function clearUnread(){unread=0;$('#bdg').classList.add('hide');$('#bmore').classList.remove('on');document.title='Meetly'}
 /* el navegador mantiene el audio bloqueado hasta un toque del usuario: se activa al entrar y se reanuda antes de cada sonido */
 function unlockAudio(){try{beepCtx=beepCtx||new(window.AudioContext||window.webkitAudioContext)();if(beepCtx.state==='suspended')beepCtx.resume()}catch{}}
 function handSound(){try{unlockAudio();const c=beepCtx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';
@@ -262,14 +308,15 @@ function beep(){try{unlockAudio();const o=beepCtx.createOscillator(),g=beepCtx.c
   o.connect(g);g.connect(beepCtx.destination);o.frequency.value=880;g.gain.setValueAtTime(.12,beepCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,beepCtx.currentTime+.25);o.start();o.stop(beepCtx.currentTime+.25)}catch{}}
 function addMsg(n,t,mine){const d=document.createElement('div'),b=document.createElement('b');b.textContent=n+': ';d.append(b,document.createTextNode(t));$('#msgs').appendChild(d);$('#msgs').scrollTop=1e9;
   if(mine||chatOpen())return;
-  unread++;$('#bdg').textContent=unread>9?'9+':unread;$('#bdg').classList.remove('hide');
+  unread++;$('#bdg').textContent=unread>9?'9+':unread;$('#bdg').classList.remove('hide');$('#bmore').classList.add('on');
   toast('💬 '+n+': '+(t.length>60?t.slice(0,60)+'…':t));beep();if(navigator.vibrate)navigator.vibrate(120);
   if(document.hidden)document.title='('+unread+') Mensaje nuevo'}
 function chat(){const v=$('#ci').value.trim();if(!v)return;send({t:'chat',m:v});addMsg('Tú',v,true);$('#ci').value=''}
 $('#cs').onclick=chat;$('#ci').onkeydown=e=>{if(e.key==='Enter')chat()};
 
 /* ---------- panel ---------- */
-$('#bt').onclick=()=>{$('#side').classList.toggle('hide');if(chatOpen())clearUnread()};$('#sx').onclick=()=>$('#side').classList.add('hide');
+const sb=()=>$('#room').classList.toggle('sb',!$('#side').classList.contains('hide'));
+$('#bt').onclick=()=>{$('#side').classList.toggle('hide');if(chatOpen())clearUnread();sb()};$('#sx').onclick=()=>{$('#side').classList.add('hide');sb()};
 document.querySelectorAll('.tabs [data-p]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs [data-p]').forEach(x=>x.classList.toggle('a',x===b));
   const c=b.dataset.p==='chat';$('#msgs').classList.toggle('hide',!c);$('#cin').classList.toggle('hide',!c);$('#plist').classList.toggle('hide',c);if(!c)people();else clearUnread()});
