@@ -33,11 +33,11 @@ input:focus{border-color:var(--ac)}
 .g{display:flex;gap:10px;align-items:center}.gc{justify-content:center}.gr{justify-content:flex-end}
 #bar button{position:relative;width:50px;height:50px;border-radius:50%;background:var(--sf2);font-size:20px}
 #be{width:72px!important;border-radius:26px!important;background:var(--rd)!important}
-#bm{order:1}#be{order:2}#bc{order:3}#bh{order:4}#bmore{order:5;display:none}
+#bm{order:1}#be{order:2}#bc{order:3}#bh{order:4}#bj{order:5}#bmore{order:6;display:none}
 #more{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--sf);border-radius:20px;padding:8px;z-index:6;display:grid;gap:2px;box-shadow:0 10px 30px #0008}
 #more button{background:none;text-align:left;padding:13px;border-radius:12px}#more button:active{background:var(--sf2)}
 @media(max-width:700px){#bar{grid-template-columns:1fr;padding-left:10px;padding-right:10px}.gl,.gr{display:none}.gc{justify-content:space-between}
-  #be{order:1}#bc{order:2}#bm{order:3}#bh{order:4}#bmore{order:5;display:block}}
+  #be{order:1}#bc{order:2}#bm{order:3}#bh{order:4}#bj{order:5}#bmore{order:6;display:block}}
 @media(min-width:861px){#room.sb #grid{margin-right:360px}}
 #bar button.off{background:var(--rd)}#bar button.on{background:var(--ac)}
 #side{position:fixed;inset:auto 0 0 0;height:min(70dvh,520px);background:var(--sf);border-radius:20px 20px 0 0;display:flex;flex-direction:column;padding:12px;z-index:5}
@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.11</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.12</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -74,8 +74,8 @@ input:focus{border-color:var(--ac)}
   <div id="top"><button id="cc" aria-label="Copiar enlace"></button><span id="el">00:00</span><span id="rec" class="hide">● REC</span></div>
   <div id="grid"></div>
   <div id="bar"><div class="g gl"></div>
-    <div class="g gc"><button id="bm" aria-label="Micrófono">🎤</button><button id="be" class="off" aria-label="Salir">📞</button><button id="bc" aria-label="Cámara">📷</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bmore" aria-label="Más opciones">⋮</button></div>
-    <div class="g gr"><button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bj" aria-label="Reacciones">😀</button><button id="br" class="hide" aria-label="Grabar video">⏺</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button><button id="bp" aria-label="Imagen en pantalla">🪟</button><button id="bg" aria-label="Ajustes">⚙️</button><button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button></div>
+    <div class="g gc"><button id="bm" aria-label="Micrófono">🎤</button><button id="be" class="off" aria-label="Salir">📞</button><button id="bc" aria-label="Cámara">📷</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bj" aria-label="Reacciones">😀</button><button id="bmore" aria-label="Más opciones">⋮</button></div>
+    <div class="g gr"><button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="br" class="hide" aria-label="Grabar video">⏺</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button><button id="bp" aria-label="Imagen en pantalla">🪟</button><button id="bg" aria-label="Ajustes">⚙️</button><button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button></div>
   </div>
   <div id="more" class="hide"></div>
   <aside id="side" class="hide">
@@ -249,7 +249,7 @@ function layout(){
 }
 new ResizeObserver(L).observe($('#grid'));addEventListener('resize',L);
 /* menú ⋮ del celular: reúne lo que no cabe en la barra */
-const MORE=[['bp','🪟 Imagen en pantalla'],['bg','⚙️ Ajustes de audio y cámara'],['bs','🖥️ Compartir pantalla'],['bj','😀 Reacciones'],['bt','💬 Chat y personas'],['br','⏺ Grabar reunión'],['bf','🔄 Girar cámara']];
+const MORE=[['bp','🪟 Imagen en pantalla'],['bg','⚙️ Ajustes de audio y cámara'],['bs','🖥️ Compartir pantalla'],['bt','💬 Chat y personas'],['br','⏺ Grabar reunión'],['bf','🔄 Girar cámara']];
 /* ---------- imagen en pantalla: ventana flotante siempre horizontal (16:9), en PC y en celular ----------
    Dibuja la reunión en un lienzo 16:9 y se lo da a un video que el navegador puede sacar en una ventana flotante.
    Así el celular también sale horizontal. Un temporizador en un Worker mantiene la imagen viva con la pestaña en segundo plano. */
