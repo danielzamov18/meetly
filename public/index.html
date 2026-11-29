@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.16</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.17</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -222,12 +222,16 @@ function layout(){
   const G=$('#grid'),W=G.clientWidth,H=G.clientHeight,g=8;if(!W||!H)return;
   const all=[...tiles.entries()];if(!all.length)return;
   all.forEach(([,o])=>o.el.style.zIndex='');
-  const put=(o,x,y,w,hh)=>{o.v.style.objectFit=W>=700?'contain':'cover';const s=o.el.style;s.left=Math.round(x)+'px';s.top=Math.round(y)+'px';s.width=Math.round(w)+'px';s.height=Math.round(hh)+'px'};
+  const put=(o,x,y,w,hh)=>{o.v.style.objectFit=(W>=700||o.el.classList.contains('main'))?'contain':'cover';const s=o.el.style;s.left=Math.round(x)+'px';s.top=Math.round(y)+'px';s.width=Math.round(w)+'px';s.height=Math.round(hh)+'px'};
   const phone=W<700,mains=all.filter(([,o])=>o.el.classList.contains('main')),rest=all.filter(e=>!mains.includes(e));
   if(mains.length){
     /* presentación: la pantalla grande y los participantes en una columna a la derecha (en celular, en una fila abajo) */
     mains.slice(1).forEach(e=>rest.push(e));
-    if(phone){const th=rest.length?110:0,mh=H-(th?th+g:0);put(mains[0][1],0,0,W,mh);let x=0;rest.forEach(([,o])=>{const w=th*ar(o);put(o,x,mh+g,w,th);x+=w+g})}
+    if(phone){
+      /* la pantalla compartida se ve completa, con su forma real de rectángulo, sin recortar */
+      const m=mains[0][1],a=Math.min(Math.max(m.v.videoWidth&&m.v.videoHeight?m.v.videoWidth/m.v.videoHeight:16/9,.5),2.4);
+      const mh=Math.min(W/a,H-(rest.length?150:0)),th=rest.length?Math.min(200,H-mh-g):0,y0=Math.max(0,(H-(mh+(th?g+th:0)))/2);
+      put(m,0,y0,W,mh);let x=0;rest.forEach(([,o])=>{const w=th*.92;put(o,x,y0+mh+g,w,th);x+=w+g})}
     else{const sw=rest.length?196:0,bh=Math.max(90,Math.min(150,(H-(rest.length-1)*g)/Math.max(rest.length,1)));
       put(mains[0][1],0,0,W-(sw?sw+g:0),H);let y=0;
       rest.forEach(([,o])=>{let w=sw,hh=sw/ar(o);if(hh>bh){hh=bh;w=bh*ar(o)}put(o,W-sw+(sw-w)/2,y,w,hh);y+=hh+g})}
