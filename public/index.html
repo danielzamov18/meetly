@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.12</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.13</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -216,13 +216,13 @@ function pres(){$('#grid').classList.toggle('pres',!!$('#grid .main'));L()}
 /* distribución tipo Meet: cada cuadro respeta la forma real de su video (vertical si es celular, horizontal si es PC)
    y se reparte el espacio para que todos quepan lo más grande posible */
 let lq=0;function L(){cancelAnimationFrame(lq);lq=requestAnimationFrame(layout)}
-const ar=o=>{const w=o.v.videoWidth,x=o.v.videoHeight;return o.att&&w&&x?Math.min(Math.max(w/x,.5),2):16/9};
+const ar=o=>{if($('#grid').clientWidth>=700)return 16/9;const w=o.v.videoWidth,x=o.v.videoHeight;return o.att&&w&&x?Math.min(Math.max(w/x,.5),2):16/9};
 function layout(){
   if(!room)return;
   const G=$('#grid'),W=G.clientWidth,H=G.clientHeight,g=8;if(!W||!H)return;
   const all=[...tiles.entries()];if(!all.length)return;
   all.forEach(([,o])=>o.el.style.zIndex='');
-  const put=(o,x,y,w,hh)=>{const s=o.el.style;s.left=Math.round(x)+'px';s.top=Math.round(y)+'px';s.width=Math.round(w)+'px';s.height=Math.round(hh)+'px'};
+  const put=(o,x,y,w,hh)=>{o.v.style.objectFit=W>=700?'contain':'cover';const s=o.el.style;s.left=Math.round(x)+'px';s.top=Math.round(y)+'px';s.width=Math.round(w)+'px';s.height=Math.round(hh)+'px'};
   const phone=W<700,mains=all.filter(([,o])=>o.el.classList.contains('main')),rest=all.filter(e=>!mains.includes(e));
   if(mains.length){
     /* presentación: la pantalla grande y los participantes en una columna a la derecha (en celular, en una fila abajo) */
@@ -405,7 +405,7 @@ let mr=null,rctx=null,rdest=null,chunks=[],cv=null,tk=null;
 function recAdd(t){if(!rctx)return;try{rctx.createMediaStreamSource(new MediaStream([t.mediaStreamTrack])).connect(rdest)}catch{}}
 function cell(c,o,x,y,w,h,contain){
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
-  if(o.att&&o.v.videoWidth){const vw=o.v.videoWidth,vh=o.v.videoHeight,r=contain?Math.min(w/vw,h/vh):Math.max(w/vw,h/vh);
+  if(o.att&&o.v.videoWidth){c.fillStyle='#000';c.fillRect(x,y,w,h);const vw=o.v.videoWidth,vh=o.v.videoHeight,r=contain?Math.min(w/vw,h/vh):Math.max(w/vw,h/vh);
     c.drawImage(o.v,x+(w-vw*r)/2,y+(h-vh*r)/2,vw*r,vh*r)}
   else{c.fillStyle='#2c2e55';c.fillRect(x,y,w,h);c.fillStyle='#fff';c.font='bold 44px sans-serif';c.textAlign='center';
     c.fillText((o.label.replace(/^[^\wÁ-ú]+/,'')[0]||'?').toUpperCase(),x+w/2,y+h/2+15)}
@@ -419,10 +419,10 @@ function drawTo(k){
   const mains=all.filter(o=>o.el.classList.contains('main')),rest=all.filter(o=>!mains.includes(o));
   if(mains.length){
     const mh=rest.length?H*.78:H;cell(c,mains[0],0,0,W,mh,true);
-    const w=W/Math.max(rest.length,1);rest.forEach((o,i)=>cell(c,o,i*w,mh,w,H-mh,false));
+    const w=W/Math.max(rest.length,1);rest.forEach((o,i)=>cell(c,o,i*w,mh,w,H-mh,true));
   }else{
     const n=all.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),w=W/cols,h=H/rows;
-    all.forEach((o,i)=>cell(c,o,(i%cols)*w,(i/cols|0)*h,w,h,false));
+    all.forEach((o,i)=>cell(c,o,(i%cols)*w,(i/cols|0)*h,w,h,true));
   }
 }
 $('#br').onclick=()=>{
