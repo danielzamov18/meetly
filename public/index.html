@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.17</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.18</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -99,7 +99,7 @@ const fc=c=>c.slice(0,3)+'-'+c.slice(3),fmt=s=>String(s/60|0).padStart(2,'0')+':
 const enc=new TextEncoder(),dec=new TextDecoder();
 /* si la página está en GitHub Pages, pon aquí la dirección de tu servidor de tokens, por ejemplo https://meetly.onrender.com */
 const API='';
-let nameUsed='',myToken='',facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
+let prevTok='',nameUsed='',myToken='',facing='user',room,code='',hostKey=null,isHost=false,mode='new',t0=0,camWas=false,wake=null;
 const tiles=new Map(),hands=new Set();
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('s');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('s'),3000)}
@@ -119,7 +119,7 @@ $('#go').onclick=async()=>{unlockAudio();
   $('#go').disabled=true;$('#err').textContent='';const lbl=$('#go').textContent;$('#go').textContent='Conectando… (puede tardar un poco la primera vez)';
   try{
     const r=await fetch(API+'/api/token',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({room:create?undefined:code,name,create,hostKey:create?undefined:localStorage.getItem('hk-'+code)})});
+      body:JSON.stringify({room:create?undefined:code,name,create,hostKey:create?undefined:localStorage.getItem('hk-'+code),prevToken:prevTok||undefined})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
     code=d.code;isHost=d.host;hostKey=d.hostKey;myToken=d.token;if(hostKey)localStorage.setItem('hk-'+code,hostKey);
     await enter(d.url,d.token);
@@ -169,7 +169,7 @@ async function enter(url,token){
     .on(RoomEvent.AudioPlaybackStatusChanged,()=>{if(!room.canPlayAudio)toast('Toca la pantalla para activar el audio')})
     .on(RoomEvent.Disconnected,reason=>{
       if(!room)return;const D=LivekitClient.DisconnectReason,out=reason===D.PARTICIPANT_REMOVED||reason===D.ROOM_DELETED;
-      sessionStorage.setItem(out?'msg':'re',out?'Te sacaron de la reunión':JSON.stringify({c:code,n:nameUsed}));location.reload()});
+      sessionStorage.setItem(out?'msg':'re',out?'Te sacaron de la reunión':JSON.stringify({c:code,n:nameUsed,t:myToken}));location.reload()});
   room.prepareConnection(url,token);
   await room.connect(url,token);
   $('#pre').classList.add('hide');$('#room').classList.remove('hide');
@@ -447,5 +447,5 @@ $('#br').onclick=()=>{
   mr.start(5000);$('#rec').classList.remove('hide');$('#br').classList.add('on');toast('Grabando video. Deja esta pestaña abierta');
 };
 try{const re=JSON.parse(sessionStorage.getItem('re')||'null');sessionStorage.removeItem('re');
-  if(re&&re.c===h){$('#nm').value=re.n;$('#go').click()}}catch{}
+  if(re&&re.c===h){$('#nm').value=re.n;prevTok=re.t||'';$('#go').click()}}catch{}
 </script></body></html>
