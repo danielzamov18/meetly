@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.13</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.16</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -238,7 +238,8 @@ function layout(){
     if(li>-1){const big=all[1-li][1],me=all[li][1],pw=Math.min(W*.3,130);
       put(big,0,0,W,H);put(me,W-pw-10,H-pw/ar(me)-10,pw,pw/ar(me));me.el.style.zIndex=3;return}
   }
-  const ars=all.map(([,o])=>ar(o));
+  /* celular: cuadros parejos y casi cuadrados, como Meet; PC: horizontales */
+  const ars=all.map(([,o])=>phone?0.92:ar(o));
   const fit=t=>{const rows=[];let row=[],w=0;ars.forEach((a,i)=>{const tw=t*a;if(row.length&&w+g+tw>W){rows.push(row);row=[];w=0}w+=(row.length?g:0)+tw;row.push(i)});rows.push(row);return rows};
   const ok=t=>{const r=fit(t).length;return r*t+(r-1)*g<=H};
   let lo=30,hi=Math.min(H,W/Math.max(...ars));if(hi<lo)lo=hi;
