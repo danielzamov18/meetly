@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.9</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.10</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -183,6 +183,7 @@ async function enter(url,token){
   refresh(lp);room.remoteParticipants.forEach(refresh);people();sync();
   t0=Date.now();setInterval(()=>$('#el').textContent=fmt((Date.now()-t0)/1e3),1e3);
   keepAwake();
+  try{prepPip()}catch{}
   /* mientras haya alguien en la llamada, la página mantiene despierto al servidor de tokens */
   setInterval(()=>fetch(API+'/api/ping').catch(()=>{}),4*6e4);
 }
@@ -255,23 +256,31 @@ const MORE=[['bp','🪟 Imagen en pantalla'],['bg','⚙️ Ajustes de audio y c�
 let pv=null,pc=null,pw=null;
 const pipOn=()=>!!pv&&(document.pictureInPictureElement===pv||pv.webkitPresentationMode==='picture-in-picture');
 function stopPip(){if(pw){pw.terminate();pw=null}$('#bp').classList.remove('on')}
+/* el video se prepara al entrar a la sala: en iPhone, Safari solo acepta la ventana flotante cuando ya reprodujo un cuadro
+   y el toque del usuario es reciente, así que al tocar el botón no debe haber esperas */
+function prepPip(){
+  if(pv)return;
+  pv=document.createElement('video');pv.muted=true;pv.playsInline=true;pv.setAttribute('playsinline','');
+  pv.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(pv);
+  pc=document.createElement('canvas');pc.width=960;pc.height=540;drawTo(pc);pv.srcObject=pc.captureStream(15);
+  pv.addEventListener('leavepictureinpicture',stopPip);
+  pv.addEventListener('webkitpresentationmodechanged',()=>{if(pv.webkitPresentationMode!=='picture-in-picture')stopPip()});
+  pv.play().catch(()=>{});
+}
 async function togglePip(){
   const can=document.pictureInPictureEnabled||HTMLVideoElement.prototype.webkitSetPresentationMode;
   if(!can)return toast('Este navegador no permite imagen en pantalla. En Firefox usa el ícono que aparece sobre cualquier video');
   try{
     if(pipOn()){if(document.pictureInPictureElement)await document.exitPictureInPicture();else pv.webkitSetPresentationMode('inline');stopPip();return}
-    if(!pv){
-      pv=document.createElement('video');pv.muted=true;pv.playsInline=true;pv.setAttribute('playsinline','');
-      pv.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(pv);
-      pc=document.createElement('canvas');pc.width=960;pc.height=540;pv.srcObject=pc.captureStream(15);
-      pv.addEventListener('leavepictureinpicture',stopPip);
-      pv.addEventListener('webkitpresentationmodechanged',()=>{if(pv.webkitPresentationMode!=='picture-in-picture')stopPip()});
-    }
-    drawTo(pc);await pv.play();
+    prepPip();
+    if(pv.readyState<2){drawTo(pc);await pv.play()}
+    drawTo(pc);
     pw=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),66)'],{type:'text/javascript'})));pw.onmessage=()=>drawTo(pc);
-    if(pv.requestPictureInPicture)await pv.requestPictureInPicture();else pv.webkitSetPresentationMode('picture-in-picture');
+    if(pv.requestPictureInPicture)await pv.requestPictureInPicture();
+    else if(pv.webkitSupportsPresentationMode&&pv.webkitSupportsPresentationMode('picture-in-picture'))pv.webkitSetPresentationMode('picture-in-picture');
+    else throw new Error('sin soporte');
     $('#bp').classList.add('on');
-  }catch(e){stopPip();toast('No se pudo abrir la imagen en pantalla')}
+  }catch(e){stopPip();console.warn('PiP:',e);toast('No se pudo abrir la imagen en pantalla en este navegador. Prueba con Safari (iPhone) o Chrome (PC y Android)')}
 }
 $('#bp').onclick=togglePip;
 /* en Chrome, al cambiar de pestaña durante la llamada se abre sola */
