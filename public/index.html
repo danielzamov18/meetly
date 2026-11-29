@@ -62,7 +62,7 @@ input:focus{border-color:var(--ac)}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.10</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.11</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -183,7 +183,7 @@ async function enter(url,token){
   refresh(lp);room.remoteParticipants.forEach(refresh);people();sync();
   t0=Date.now();setInterval(()=>$('#el').textContent=fmt((Date.now()-t0)/1e3),1e3);
   keepAwake();
-  try{prepPip()}catch{}
+  try{if(!IOS)prepPip()}catch{}
   /* mientras haya alguien en la llamada, la página mantiene despierto al servidor de tokens */
   setInterval(()=>fetch(API+'/api/ping').catch(()=>{}),4*6e4);
 }
@@ -261,13 +261,16 @@ function stopPip(){if(pw){pw.terminate();pw=null}$('#bp').classList.remove('on')
 function prepPip(){
   if(pv)return;
   pv=document.createElement('video');pv.muted=true;pv.playsInline=true;pv.setAttribute('playsinline','');
-  pv.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(pv);
+  pv.style.cssText='position:fixed;right:0;bottom:0;width:160px;height:90px;opacity:.01;pointer-events:none;z-index:-1';document.body.appendChild(pv);
   pc=document.createElement('canvas');pc.width=960;pc.height=540;drawTo(pc);pv.srcObject=pc.captureStream(15);
   pv.addEventListener('leavepictureinpicture',stopPip);
   pv.addEventListener('webkitpresentationmodechanged',()=>{if(pv.webkitPresentationMode!=='picture-in-picture')stopPip()});
   pv.play().catch(()=>{});
 }
+/* En iPhone/iPad todos los navegadores usan el motor de Safari, que no abre la ventana flotante con video en vivo (sale negra) */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function togglePip(){
+  if(IOS)return toast('En iPhone no está disponible: Apple no permite la ventana flotante con video en vivo en los navegadores');
   const can=document.pictureInPictureEnabled||HTMLVideoElement.prototype.webkitSetPresentationMode;
   if(!can)return toast('Este navegador no permite imagen en pantalla. En Firefox usa el ícono que aparece sobre cualquier video');
   try{
