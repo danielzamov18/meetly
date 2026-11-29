@@ -53,12 +53,16 @@ input:focus{border-color:var(--ac)}
 #emo button{font-size:28px;width:48px;height:48px;background:none;border-radius:12px}#emo button:active{background:var(--sf2)}
 .fl{position:absolute;bottom:34px;font-size:40px;animation:fl 2s ease-out forwards;pointer-events:none;z-index:2}
 @keyframes fl{to{transform:translateY(-130px) scale(1.3);opacity:0}}
+#set{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:8;padding:16px}
+#set .c2{width:min(380px,100%);background:var(--sf);border-radius:20px;padding:20px;display:grid;gap:12px}
+#set label{display:grid;gap:4px;font-size:13px;color:var(--mt)}
+#set select{background:#0006;color:var(--tx);border:1px solid var(--sf2);border-radius:10px;padding:10px;font:inherit;width:100%}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#12132a;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:.3s}
 #toast.s{opacity:1}
 </style></head><body>
 
 <div id="pre"><div class="card">
-  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.7</p>
+  <h1>Meetly</h1><p>Videollamadas sin cuentas ni instalaciones. · versión 5.9</p>
   <input id="nm" maxlength="30" placeholder="¿Cómo te llamas?" autocomplete="off">
   <input id="cd" class="hide" maxlength="7" placeholder="Código (ABC-DEF)" autocomplete="off">
   <button class="pill" id="go">Crear reunión</button>
@@ -71,7 +75,7 @@ input:focus{border-color:var(--ac)}
   <div id="grid"></div>
   <div id="bar"><div class="g gl"></div>
     <div class="g gc"><button id="bm" aria-label="Micrófono">🎤</button><button id="be" class="off" aria-label="Salir">📞</button><button id="bc" aria-label="Cámara">📷</button><button id="bh" aria-label="Levantar la mano">✋</button><button id="bmore" aria-label="Más opciones">⋮</button></div>
-    <div class="g gr"><button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bj" aria-label="Reacciones">😀</button><button id="br" class="hide" aria-label="Grabar video">⏺</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button><button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button></div>
+    <div class="g gr"><button id="bs" aria-label="Compartir pantalla">🖥️</button><button id="bj" aria-label="Reacciones">😀</button><button id="br" class="hide" aria-label="Grabar video">⏺</button><button id="bf" class="hide" aria-label="Girar cámara">🔄</button><button id="bp" aria-label="Imagen en pantalla">🪟</button><button id="bg" aria-label="Ajustes">⚙️</button><button id="bt" aria-label="Chat y personas">💬<span class="bdg hide" id="bdg">0</span></button></div>
   </div>
   <div id="more" class="hide"></div>
   <aside id="side" class="hide">
@@ -82,6 +86,9 @@ input:focus{border-color:var(--ac)}
   <div id="emo" class="hide"></div>
   <div id="aud" class="hide"></div>
 </div>
+<div id="set" class="hide"><div class="c2"><h3>Ajustes</h3>
+  <label>Micrófono<select id="sm"></select></label><label>Cámara<select id="sc"></select></label><label>Altavoz<select id="so"></select></label>
+  <button class="pill" id="sk">Listo</button></div></div>
 <div id="toast"></div>
 
 <script>
@@ -219,9 +226,10 @@ function layout(){
   if(mains.length){
     /* presentación: la pantalla grande y los participantes en una columna a la derecha (en celular, en una fila abajo) */
     mains.slice(1).forEach(e=>rest.push(e));
-    if(phone){const th=rest.length?110:0,mh=H-(th?th+g:0);put(mains[0][1],0,0,W,mh);rest.forEach(([,o],i)=>put(o,i*(th*1.6+g),mh+g,th*1.6,th))}
-    else{const sw=rest.length?196:0,th=Math.max(84,Math.min(120,(H-(rest.length-1)*g)/Math.max(rest.length,1)));
-      put(mains[0][1],0,0,W-(sw?sw+g:0),H);rest.forEach(([,o],i)=>put(o,W-sw,i*(th+g),sw,th))}
+    if(phone){const th=rest.length?110:0,mh=H-(th?th+g:0);put(mains[0][1],0,0,W,mh);let x=0;rest.forEach(([,o])=>{const w=th*ar(o);put(o,x,mh+g,w,th);x+=w+g})}
+    else{const sw=rest.length?196:0,bh=Math.max(90,Math.min(150,(H-(rest.length-1)*g)/Math.max(rest.length,1)));
+      put(mains[0][1],0,0,W-(sw?sw+g:0),H);let y=0;
+      rest.forEach(([,o])=>{let w=sw,hh=sw/ar(o);if(hh>bh){hh=bh;w=bh*ar(o)}put(o,W-sw+(sw-w)/2,y,w,hh);y+=hh+g})}
     return;
   }
   if(phone&&all.length===2){
@@ -240,7 +248,47 @@ function layout(){
 }
 new ResizeObserver(L).observe($('#grid'));addEventListener('resize',L);
 /* menú ⋮ del celular: reúne lo que no cabe en la barra */
-const MORE=[['bs','🖥️ Compartir pantalla'],['bj','😀 Reacciones'],['bt','💬 Chat y personas'],['br','⏺ Grabar reunión'],['bf','🔄 Girar cámara']];
+const MORE=[['bp','🪟 Imagen en pantalla'],['bg','⚙️ Ajustes de audio y cámara'],['bs','🖥️ Compartir pantalla'],['bj','😀 Reacciones'],['bt','💬 Chat y personas'],['br','⏺ Grabar reunión'],['bf','🔄 Girar cámara']];
+/* ---------- imagen en pantalla: ventana flotante siempre horizontal (16:9), en PC y en celular ----------
+   Dibuja la reunión en un lienzo 16:9 y se lo da a un video que el navegador puede sacar en una ventana flotante.
+   Así el celular también sale horizontal. Un temporizador en un Worker mantiene la imagen viva con la pestaña en segundo plano. */
+let pv=null,pc=null,pw=null;
+const pipOn=()=>!!pv&&(document.pictureInPictureElement===pv||pv.webkitPresentationMode==='picture-in-picture');
+function stopPip(){if(pw){pw.terminate();pw=null}$('#bp').classList.remove('on')}
+async function togglePip(){
+  const can=document.pictureInPictureEnabled||HTMLVideoElement.prototype.webkitSetPresentationMode;
+  if(!can)return toast('Este navegador no permite imagen en pantalla. En Firefox usa el ícono que aparece sobre cualquier video');
+  try{
+    if(pipOn()){if(document.pictureInPictureElement)await document.exitPictureInPicture();else pv.webkitSetPresentationMode('inline');stopPip();return}
+    if(!pv){
+      pv=document.createElement('video');pv.muted=true;pv.playsInline=true;pv.setAttribute('playsinline','');
+      pv.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(pv);
+      pc=document.createElement('canvas');pc.width=960;pc.height=540;pv.srcObject=pc.captureStream(15);
+      pv.addEventListener('leavepictureinpicture',stopPip);
+      pv.addEventListener('webkitpresentationmodechanged',()=>{if(pv.webkitPresentationMode!=='picture-in-picture')stopPip()});
+    }
+    drawTo(pc);await pv.play();
+    pw=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),66)'],{type:'text/javascript'})));pw.onmessage=()=>drawTo(pc);
+    if(pv.requestPictureInPicture)await pv.requestPictureInPicture();else pv.webkitSetPresentationMode('picture-in-picture');
+    $('#bp').classList.add('on');
+  }catch(e){stopPip();toast('No se pudo abrir la imagen en pantalla')}
+}
+$('#bp').onclick=togglePip;
+/* en Chrome, al cambiar de pestaña durante la llamada se abre sola */
+try{navigator.mediaSession.setActionHandler('enterpictureinpicture',()=>{if(!pipOn())togglePip()})}catch{}
+/* ajustes: cambiar micrófono, cámara y altavoz en plena llamada */
+$('#sk').onclick=()=>$('#set').classList.add('hide');
+$('#bg').onclick=async()=>{
+  $('#set').classList.remove('hide');
+  for(const[k,id]of[['audioinput','sm'],['videoinput','sc'],['audiooutput','so']]){
+    const sel=$('#'+id);sel.textContent='';let list=[];
+    try{list=await Room.getLocalDevices(k)}catch{}
+    list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Dispositivo '+(i+1));sel.appendChild(o)});
+    const a=room.getActiveDevice(k);if(a)sel.value=a;
+    sel.onchange=()=>room.switchActiveDevice(k,sel.value).catch(()=>toast('No se pudo cambiar'));
+    sel.parentElement.classList.toggle('hide',!list.length||(k==='audiooutput'&&!('setSinkId' in HTMLMediaElement.prototype)));
+  }
+};
 $('#bmore').onclick=ev=>{ev.stopPropagation();const m=$('#more');if(!m.classList.contains('hide'))return m.classList.add('hide');
   m.textContent='';MORE.forEach(([id,t])=>{if($('#'+id).classList.contains('hide'))return;const b=document.createElement('button');b.textContent=t;
     b.onclick=e2=>{e2.stopPropagation();m.classList.add('hide');$('#'+id).click()};m.appendChild(b)});m.classList.remove('hide')};
@@ -279,7 +327,8 @@ $('#bf').onclick=async()=>{
 };
 $('#bs').onclick=async()=>{const lp=room.localParticipant;
   if(lp.isScreenShareEnabled){rmTile(lp.identity+'#s');await lp.setScreenShareEnabled(false).catch(()=>{});refresh(lp);sync();return}
-  try{await lp.setScreenShareEnabled(true,{audio:true,contentHint:'detail',resolution:{width:1920,height:1080,frameRate:30}});refresh(lp);sync()}
+  try{await lp.setScreenShareEnabled(true,{audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include',contentHint:'detail',resolution:{width:1920,height:1080,frameRate:30}});refresh(lp);sync();
+    setTimeout(()=>{if(lp.isScreenShareEnabled&&!lp.getTrackPublication(Track.Source.ScreenShareAudio))toast('Se compartió sin audio. Elige una pestaña (o la pantalla completa en Windows) y marca «Compartir audio»')},1500)}
   catch(e){toast('No se pudo compartir la pantalla')}
 };
 function send(o){room.localParticipant.publishData(enc.encode(JSON.stringify(o)),{reliable:true,topic:'m'})}
@@ -351,8 +400,9 @@ function cell(c,o,x,y,w,h,contain){
   c.fillStyle='rgba(0,0,0,.6)';c.fillRect(x,y+h-24,Math.min(w,260),24);c.fillStyle='#fff';c.font='14px sans-serif';c.textAlign='left';
   c.fillText(o.label.slice(0,30),x+8,y+h-7);c.restore();
 }
-function drawRec(){
-  const c=cv.getContext('2d'),W=cv.width,H=cv.height,all=[...tiles.values()];
+function drawRec(){drawTo(cv)}
+function drawTo(k){
+  const c=k.getContext('2d'),W=k.width,H=k.height,all=[...tiles.values()];
   c.fillStyle='#0d0e1a';c.fillRect(0,0,W,H);if(!all.length)return;
   const mains=all.filter(o=>o.el.classList.contains('main')),rest=all.filter(o=>!mains.includes(o));
   if(mains.length){
