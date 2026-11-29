@@ -19,6 +19,8 @@ const okRoom=r=>typeof r==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(r)&&check(r.slic
 const okName=n=>typeof n==='string'&&n.trim().length>0&&n.length<=30;
 const keyOf=r=>mac('h:'+r).toString('hex').slice(0,32); /* llave del dueño: se calcula, no se guarda */
 const eqKey=(a,b)=>typeof a==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+/* para comparar nombres sin importar mayúsculas, tildes ni espacios de más */
+const norm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
 const isAdminMeta=m=>{try{return !!JSON.parse(m||'{}').host}catch{return false}};
 
 async function newCode(){
@@ -58,7 +60,7 @@ app.use(express.static('public',{maxAge:0,etag:true,setHeaders:r=>r.setHeader('C
 app.get('/api/ping',(q,s)=>s.send('ok')); /* la página lo llama cada pocos minutos para que Render no se duerma en plena reunión */
 
 app.post('/api/token',limit,async(req,res)=>{
-  let{room,name,create,hostKey}=req.body||{};
+  let{room,name,create,hostKey,prevToken}=req.body||{};
   if(!okName(name))return res.status(400).json({error:'Escribe tu nombre'});
   let host=false,key=null;
   try{
@@ -67,6 +69,19 @@ app.post('/api/token',limit,async(req,res)=>{
     else if(eqKey(hostKey,keyOf(room))){host=true;key=hostKey}
   }catch{return res.status(500).json({error:'No se pudo crear la reunión'})}
   const clean=name.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,30);
+  /* no se puede entrar con un nombre que ya está dentro; LiveKit es la fuente de verdad.
+     Si la persona se cayó y vuelve, su token anterior (que solo ella tiene) le permite reemplazar su sesión vieja */
+  if(!create){
+    try{
+      const same=(await rs.listParticipants(room)).filter(p=>norm(p.name||'')===norm(clean));
+      if(same.length){
+        let prev=null;
+        try{const c=await verifier.verify(prevToken);if(c.video&&c.video.room===room)prev=c.sub}catch{}
+        if(prev&&same.every(p=>p.identity===prev))for(const p of same)await rs.removeParticipant(room,p.identity).catch(()=>{});
+        else return res.status(409).json({error:'Ya hay alguien con ese nombre en la reunión. Elige otro nombre'});
+      }
+    }catch{}
+  }
   const at=new AccessToken(KEY,SECRET,{identity:randomUUID(),name:clean,ttl:'6h',metadata:JSON.stringify({host})});
   at.addGrant({room,roomJoin:true,canPublish:true,canSubscribe:true,canPublishData:true,
     canPublishSources:[TrackSource.MICROPHONE,TrackSource.CAMERA,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]});
